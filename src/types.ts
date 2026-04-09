@@ -4,13 +4,13 @@ export type NodeType = 'action' | 'at' | 'condition' | 'goal'
 export type GateType = 'and' | 'or' | 'none'
 
 export interface PuzzleNode {
-  id:    string
-  type:  NodeType
-  label: string
-  deps:  string[]
+  id:       string
+  type:     NodeType
+  label:    string
+  deps:     string[]
   /** 'none' = direct edges (single dep or no gate), 'and' | 'or' = show gate diamond */
-  gate:  GateType
-  /** only on goal nodes */
+  gate:     GateType
+  /** only on goal nodes — 'positive' triggers an END terminal diamond */
   endState?: 'positive' | 'negative'
 }
 
@@ -38,12 +38,7 @@ export interface Layout {
   height:        number
 }
 
-// ─── Edge types ──────────────────────────────────────────────────────────────
+// ─── Drag offsets ─────────────────────────────────────────────────────────────
+// Per-node manual position overrides applied on top of computed layout.
 
-export interface Edge {
-  id:       string
-  x1:       number
-  y1:       number
-  x2:       number
-  y2:       number
-}
+export type DragOffsets = Record<string, { dx: number; dy: number }>

@@ -1,4 +1,4 @@
-import { useMemo, useState, useRef, useEffect } from 'react'
+import { useMemo, useState, useRef, useEffect, useCallback } from 'react'
 import GraphView from './GraphView'
 import Legend from './Legend'
 import { parseDSL } from './parser'
@@ -47,7 +47,7 @@ function TabBar({ tabs, activeId, onSelect, onRename, onAdd, onClose }: TabBarPr
 
   return (
     <div className={styles.tabBar}>
-      {tabs.map((tab) => {
+      {tabs.map(tab => {
         const active = tab.id === activeId
         return (
           <div
@@ -62,10 +62,10 @@ function TabBar({ tabs, activeId, onSelect, onRename, onAdd, onClose }: TabBarPr
                 ref={inputRef}
                 className={styles.tabInput}
                 value={editValue}
-                onChange={(e) => setEditValue(e.target.value)}
+                onChange={e => setEditValue(e.target.value)}
                 onBlur={commitEdit}
                 onKeyDown={handleKeyDown}
-                onClick={(e) => e.stopPropagation()}
+                onClick={e => e.stopPropagation()}
               />
             ) : (
               <span className={styles.tabLabel}>{tab.name}</span>
@@ -73,7 +73,7 @@ function TabBar({ tabs, activeId, onSelect, onRename, onAdd, onClose }: TabBarPr
             {tabs.length > 1 && (
               <button
                 className={styles.tabClose}
-                onClick={(e) => { e.stopPropagation(); onClose(tab.id) }}
+                onClick={e => { e.stopPropagation(); onClose(tab.id) }}
                 title="Close tab"
               >
                 ×
@@ -82,11 +82,43 @@ function TabBar({ tabs, activeId, onSelect, onRename, onAdd, onClose }: TabBarPr
           </div>
         )
       })}
-      <button className={styles.tabAdd} onClick={onAdd} title="New chart">
-        +
-      </button>
+      <button className={styles.tabAdd} onClick={onAdd} title="New chart">+</button>
     </div>
   )
+}
+
+// ─── Jump-to-node helper ──────────────────────────────────────────────────────
+
+/**
+ * Scrolls a textarea so that the first line declaring `nodeId` is visible,
+ * and selects that line.
+ *
+ * We look for the pattern:  nodeId   :   (action|goal|condition)
+ * which matches both inline declarations and block-open lines.
+ */
+function jumpToNode(textarea: HTMLTextAreaElement, source: string, nodeId: string) {
+  // Escape any regex special chars in the id (underscores are fine, but be safe)
+  const escaped = nodeId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const re = new RegExp(`^[ \\t]*${escaped}[ \\t]*:[ \\t]*(action|goal|condition)`, 'm')
+  const match = re.exec(source)
+  if (!match) return
+
+  const matchStart = match.index
+  const matchEnd   = matchStart + match[0].length
+
+  // Find the start of the matched line (for selection)
+  const lineStart = source.lastIndexOf('\n', matchStart - 1) + 1
+
+  // Count lines up to matchStart to compute scroll position
+  const linesBefore    = source.slice(0, matchStart).split('\n').length - 1
+  const lineHeight     = parseFloat(getComputedStyle(textarea).lineHeight) || 20
+  const paddingTop     = parseFloat(getComputedStyle(textarea).paddingTop)  || 12
+  const targetScrollTop = linesBefore * lineHeight + paddingTop - 80  // 80px above target
+
+  // Apply
+  textarea.focus()
+  textarea.setSelectionRange(lineStart, matchEnd)
+  textarea.scrollTop = Math.max(0, targetScrollTop)
 }
 
 // ─── App ──────────────────────────────────────────────────────────────────────
@@ -97,18 +129,27 @@ export default function App() {
     tabs,
     activeId,
     activeTab,
+    dragOffsets,
     setSource,
     addTab,
     closeTab,
     renameTab,
     selectTab,
+    setDragOffset,
+    clearDragOffsets,
   } = usePersistedTabs()
+
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   const { nodes, errors } = useMemo(() => parseDSL(activeTab.source), [activeTab.source])
   const layout             = useMemo(() => computeLayout(nodes), [nodes])
   const nodeCount          = Object.keys(nodes).length
 
-  // ── Loading screen (IDB read in flight) ──────────────────────────────────
+  const handleNodeDoubleClick = useCallback((nodeId: string) => {
+    if (!textareaRef.current) return
+    jumpToNode(textareaRef.current, activeTab.source, nodeId)
+  }, [activeTab.source])
+
   if (!ready) {
     return (
       <div className={styles.loading}>
@@ -121,9 +162,7 @@ export default function App() {
 
   return (
     <div className={styles.app}>
-      {/* ── Left: editor ──────────────────────────────────────────────────── */}
       <div className={styles.editorPane}>
-
         <TabBar
           tabs={tabs}
           activeId={activeId}
@@ -132,44 +171,45 @@ export default function App() {
           onAdd={addTab}
           onClose={closeTab}
         />
-
         <div className={styles.editorHeader}>
           <span className={styles.editorTitle}>Puzzle DSL</span>
           <span className={styles.nodeCount}>
             {nodeCount} node{nodeCount !== 1 ? 's' : ''}
           </span>
         </div>
-
         <textarea
+          ref={textareaRef}
           key={activeTab.id}
           className={styles.textarea}
           value={activeTab.source}
-          onChange={(e) => setSource(e.target.value)}
+          onChange={e => setSource(e.target.value)}
           spellCheck={false}
           autoCapitalize="off"
           autoCorrect="off"
         />
-
         <div className={styles.editorFooter}>
           <button
             className={`${styles.tbtn} ${styles.export}`}
-            onClick={() => downloadSVG(nodes, layout, `${activeTab.name}.svg`)}
+            onClick={() => downloadSVG(nodes, layout, `${activeTab.name}.svg`, dragOffsets)}
             title="Export graph as SVG"
           >
             ↓ Export SVG
           </button>
         </div>
-
         {errors.length > 0 && (
-          <div className={styles.errorBar}>
-            {errors.join(' · ')}
-          </div>
+          <div className={styles.errorBar}>{errors.join(' · ')}</div>
         )}
       </div>
 
-      {/* ── Right: graph ──────────────────────────────────────────────────── */}
       <div className={styles.graphPane}>
-        <GraphView nodes={nodes} layout={layout} />
+        <GraphView
+          nodes={nodes}
+          layout={layout}
+          dragOffsets={dragOffsets}
+          onDragOffset={setDragOffset}
+          onResetOffsets={clearDragOffsets}
+          onNodeDoubleClick={handleNodeDoubleClick}
+        />
         <Legend />
       </div>
     </div>

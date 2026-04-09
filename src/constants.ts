@@ -184,3 +184,88 @@ visit_shack_in_woods : action {
   depends_on = [ negotiate_maze ]
 }
 `
+
+export const EXAMPLE_CLOAK_OF_DARKNESS = `// ─── Cloak of Darkness ────────────────────────────────────────────────────────
+// Puzzle dependency chart for the classic IF specification.
+// Three rooms: Foyer, Cloakroom, Bar.
+// Two outcomes: win (cloak deposited before reading message) or
+//               lose (sawdust disturbed in the dark).
+
+// ── Locations ─────────────────────────────────────────────────────────────────
+
+at_foyer      : condition
+at_cloakroom  : condition
+at_bar        : condition
+
+// ── Starting inventory ────────────────────────────────────────────────────────
+// The player begins wearing the cloak; examining it is optional flavour.
+
+examine_cloak : action {
+  depends_on = [ at_foyer ]
+}
+
+// ── Getting to the Cloakroom ──────────────────────────────────────────────────
+
+go_west_to_cloakroom : action {
+  depends_on = [ at_foyer ]
+}
+
+// ── Depositing the cloak (hook is better, floor is acceptable — OR gate) ──────
+
+hang_cloak_on_hook : action {
+  depends_on = [ go_west_to_cloakroom ]
+}
+
+drop_cloak_on_floor : action {
+  depends_on = [ go_west_to_cloakroom ]
+}
+
+cloak_deposited : action {
+  depends_on      = [ hang_cloak_on_hook, drop_cloak_on_floor ]
+  logic_gate_type = or
+}
+
+// ── Bar lit (only once cloak is out of the way) ───────────────────────────────
+
+bar_is_lit : condition
+
+return_to_foyer : action {
+  depends_on = [ cloak_deposited ]
+}
+
+go_south_to_bar_lit : action {
+  depends_on = [ return_to_foyer, bar_is_lit ]
+}
+
+// ── WIN path ──────────────────────────────────────────────────────────────────
+// Player deposits cloak, returns through foyer, enters lit bar, reads message.
+
+read_message_win : action {
+  depends_on = [ go_south_to_bar_lit ]
+}
+
+win_game : goal {
+  depends_on = [ read_message_win ]
+  end_state  = positive
+}
+
+// ── LOSE path ─────────────────────────────────────────────────────────────────
+// Player enters dark bar while still wearing the cloak and disturbs the sawdust.
+
+go_south_to_bar_dark : action {
+  depends_on = [ at_foyer ]
+}
+
+disturb_sawdust_in_dark : action {
+  depends_on = [ go_south_to_bar_dark ]
+}
+
+read_message_lose : action {
+  depends_on = [ disturb_sawdust_in_dark, cloak_deposited ]
+}
+
+lose_game : goal {
+  depends_on = [ read_message_lose ]
+  end_state  = negative
+}
+`

@@ -1,19 +1,13 @@
 // ─── IndexedDB persistence ────────────────────────────────────────────────────
 //
-// Schema (single object store):
+// DB name : "puzzlon"  |  version : 1  |  store : "state"  (keyPath: "key")
 //
-//   DB name : "puzzlon"
-//   version : 1
-//   store   : "state"   (keyPath: "key")
-//
-// We store exactly two records:
-//   { key: "tabs",     value: Tab[]   }
-//   { key: "activeId", value: string  }
-//
-// The module exposes three functions:
-//   openDB()       → Promise<IDBDatabase>   (opens/upgrades once, then caches)
-//   loadState()    → Promise<PersistedState | null>
-//   saveState(...) → Promise<void>          (fire-and-forget safe)
+// Records:
+//   { key: "tabs",        value: PersistedTab[]             }
+//   { key: "activeId",    value: string                     }
+//   { key: "dragOffsets", value: Record<tabId, DragOffsets> }
+
+import type { DragOffsets } from './types'
 
 export interface PersistedTab {
   id:     string
@@ -22,8 +16,9 @@ export interface PersistedTab {
 }
 
 export interface PersistedState {
-  tabs:     PersistedTab[]
-  activeId: string
+  tabs:        PersistedTab[]
+  activeId:    string
+  dragOffsets: Record<string, DragOffsets>  // keyed by tab id
 }
 
 // ─── DB singleton ─────────────────────────────────────────────────────────────
@@ -36,24 +31,19 @@ let _db: IDBDatabase | null = null
 
 export function openDB(): Promise<IDBDatabase> {
   if (_db) return Promise.resolve(_db)
-
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION)
-
     req.onupgradeneeded = (e) => {
       const db = (e.target as IDBOpenDBRequest).result
       if (!db.objectStoreNames.contains(STORE)) {
         db.createObjectStore(STORE, { keyPath: 'key' })
       }
     }
-
     req.onsuccess = (e) => {
       _db = (e.target as IDBOpenDBRequest).result
-      // Re-open cleanly if the browser closes the connection (e.g. tab eviction)
       _db.onclose = () => { _db = null }
       resolve(_db)
     }
-
     req.onerror = () => reject(req.error)
   })
 }
@@ -62,24 +52,21 @@ export function openDB(): Promise<IDBDatabase> {
 
 export async function loadState(): Promise<PersistedState | null> {
   try {
-    const db   = await openDB()
-    const tx   = db.transaction(STORE, 'readonly')
+    const db    = await openDB()
+    const tx    = db.transaction(STORE, 'readonly')
     const store = tx.objectStore(STORE)
-
-    const [tabsRec, activeIdRec] = await Promise.all([
+    const [tabsRec, activeIdRec, dragRec] = await Promise.all([
       idbGet<{ key: string; value: PersistedTab[] }>(store, 'tabs'),
       idbGet<{ key: string; value: string }>(store, 'activeId'),
+      idbGet<{ key: string; value: Record<string, DragOffsets> }>(store, 'dragOffsets'),
     ])
-
     if (!tabsRec || !activeIdRec) return null
-
     return {
-      tabs:     tabsRec.value,
-      activeId: activeIdRec.value,
+      tabs:        tabsRec.value,
+      activeId:    activeIdRec.value,
+      dragOffsets: dragRec?.value ?? {},
     }
   } catch {
-    // Silently fall back to defaults if IDB is unavailable (private browsing
-    // in some browsers, storage quota exceeded, etc.)
     return null
   }
 }
@@ -91,17 +78,16 @@ export async function saveState(state: PersistedState): Promise<void> {
     const db    = await openDB()
     const tx    = db.transaction(STORE, 'readwrite')
     const store = tx.objectStore(STORE)
-
-    store.put({ key: 'tabs',     value: state.tabs     })
-    store.put({ key: 'activeId', value: state.activeId })
-
+    store.put({ key: 'tabs',        value: state.tabs        })
+    store.put({ key: 'activeId',    value: state.activeId    })
+    store.put({ key: 'dragOffsets', value: state.dragOffsets })
     await idbDone(tx)
   } catch {
-    // Non-fatal: the app still works, it just won't persist this write.
+    // Non-fatal
   }
 }
 
-// ─── Tiny IDB promise helpers ─────────────────────────────────────────────────
+// ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function idbGet<T>(store: IDBObjectStore, key: string): Promise<T | undefined> {
   return new Promise((resolve, reject) => {
