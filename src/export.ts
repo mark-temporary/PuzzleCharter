@@ -21,7 +21,13 @@ export function renderToSVG(
   dragOffsets: DragOffsets = {},
 ): string {
   const ids    = Object.keys(nodes)
-  const goals  = ids.filter(id => nodes[id].type === 'goal')
+  // START connects to leaf nodes (no deps) — same logic as GraphView
+  const startTargets = ids.filter(id => {
+    const n = nodes[id]
+    const p = positions[id]
+    if (p && p.w <= 2 && p.h === 0) return false
+    return n.deps.length === 0 || n.deps.every(d => !nodes[d])
+  })
   const endNodes = ids.filter(id => nodes[id].type === 'goal' && nodes[id].endState === 'positive')
 
   // Apply drag offsets
@@ -78,7 +84,7 @@ export function renderToSVG(
     `<polygon points="${diamondPts(startX, startY, 40, 18)}" fill="${TERM.fill}" stroke="${TERM.stroke}" stroke-width="0.5"/>`,
     `<text x="${startX}" y="${startY}" text-anchor="middle" dominant-baseline="central" font-size="10" font-weight="600" fill="${TERM.text}">START</text>`,
   )
-  for (const gid of goals) {
+  for (const gid of startTargets) {
     const tp = positions[gid]
     if (!tp) continue
     const tx = tp.x + tp.w / 2, ty = tp.y

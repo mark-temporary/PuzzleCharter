@@ -78,7 +78,16 @@ export default function GraphView({ nodes, layout, dragOffsets, onDragOffset, on
   const gatePositions = effGates(baseGates, basePos, dragOffsets)
 
   const ids       = Object.keys(nodes)
-  const goals     = ids.filter(id => nodes[id].type === 'goal')
+  // START connects to the topmost nodes — those with no deps (leaves/prerequisites).
+  // These are the first things the player needs, sitting at the top of the chart.
+  const startTargets = ids.filter(id => {
+    const n = nodes[id]
+    // Skip virtual waypoints
+    const p = positions[id]
+    if (p && p.w <= 2 && p.h === 0) return false
+    return n.deps.length === 0 || n.deps.every(d => !nodes[d])
+  })
+  // WIN GAME terminals sit below goal nodes with end_state = positive
   const endNodes  = ids.filter(id => nodes[id].type === 'goal' && nodes[id].endState === 'positive')
 
   const startX = width / 2
@@ -174,8 +183,8 @@ export default function GraphView({ nodes, layout, dragOffsets, onDragOffset, on
           />
         ))}
 
-        {/* ── START → goal edges ──────────────────────────────────────────── */}
-        {goals.map(gid => {
+        {/* ── START → first nodes (layer-0 leaves) ──────────────────────── */}
+        {startTargets.map(gid => {
           const tp = positions[gid]
           if (!tp) return null
           return (
