@@ -1,0 +1,44 @@
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Mono', monospace;
+
+  --editor-bg:       #1a1b26;
+  --editor-bg-dark:  #13131c;
+  --editor-border:   #2a2a3a;
+  --editor-text:     #c0caf5;
+  --editor-comment:  #565f89;
+  --editor-keyword:  #bb9af7;
+  --editor-string:   #9ece6a;
+  --editor-number:   #ff9e64;
+
+  --app-bg:          #f4f4f0;
+  --surface:         #ffffff;
+  --border:          rgba(0,0,0,0.12);
+  --text-primary:    #1a1a2e;
+  --text-secondary:  #64748b;
+  --text-muted:      #94a3b8;
+
+  --blue:   #3b82f6;
+  --green:  #22c55e;
+  --purple: #8b5cf6;
+  --red:    #9f1239;
+}
+
+html, body, #root {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--app-bg);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+}
