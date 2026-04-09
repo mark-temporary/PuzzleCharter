@@ -1,27 +1,12 @@
-import { useMemo, useState, useRef, useEffect, useCallback } from 'react'
+import { useMemo, useState, useRef, useEffect } from 'react'
 import GraphView from './GraphView'
 import Legend from './Legend'
 import { parseDSL } from './parser'
 import { computeLayout } from './layout'
 import { downloadSVG } from './export'
-import { EXAMPLE_FOREST, EXAMPLE_MANSION } from './constants'
+import { usePersistedTabs } from './usePersistedTabs'
+import type { Tab } from './usePersistedTabs'
 import styles from './App.module.css'
-
-// ─── Tab model ────────────────────────────────────────────────────────────────
-
-interface Tab {
-  id:     string
-  name:   string
-  source: string
-}
-
-let nextId = 3
-function makeId() { return String(nextId++) }
-
-const INITIAL_TABS: Tab[] = [
-  { id: '1', name: 'Mansion', source: EXAMPLE_MANSION },
-  { id: '2', name: 'Forest',  source: EXAMPLE_FOREST  },
-]
 
 // ─── TabBar ───────────────────────────────────────────────────────────────────
 
@@ -107,39 +92,32 @@ function TabBar({ tabs, activeId, onSelect, onRename, onAdd, onClose }: TabBarPr
 // ─── App ──────────────────────────────────────────────────────────────────────
 
 export default function App() {
-  const [tabs,     setTabs]     = useState<Tab[]>(INITIAL_TABS)
-  const [activeId, setActiveId] = useState<string>(INITIAL_TABS[0].id)
-
-  const activeTab = tabs.find((t) => t.id === activeId) ?? tabs[0]
-
-  const setSource = useCallback((source: string) => {
-    setTabs((prev) =>
-      prev.map((t) => (t.id === activeTab.id ? { ...t, source } : t))
-    )
-  }, [activeTab.id])
-
-  function addTab() {
-    const id  = makeId()
-    const tab: Tab = { id, name: 'Untitled', source: '// New puzzle chart\n' }
-    setTabs((prev) => [...prev, tab])
-    setActiveId(id)
-  }
-
-  function closeTab(id: string) {
-    setTabs((prev) => {
-      const next = prev.filter((t) => t.id !== id)
-      if (activeId === id) setActiveId(next[next.length - 1]?.id ?? '')
-      return next
-    })
-  }
-
-  function renameTab(id: string, name: string) {
-    setTabs((prev) => prev.map((t) => (t.id === id ? { ...t, name } : t)))
-  }
+  const {
+    ready,
+    tabs,
+    activeId,
+    activeTab,
+    setSource,
+    addTab,
+    closeTab,
+    renameTab,
+    selectTab,
+  } = usePersistedTabs()
 
   const { nodes, errors } = useMemo(() => parseDSL(activeTab.source), [activeTab.source])
   const layout             = useMemo(() => computeLayout(nodes), [nodes])
   const nodeCount          = Object.keys(nodes).length
+
+  // ── Loading screen (IDB read in flight) ──────────────────────────────────
+  if (!ready) {
+    return (
+      <div className={styles.loading}>
+        <span className={styles.loadingDot} />
+        <span className={styles.loadingDot} />
+        <span className={styles.loadingDot} />
+      </div>
+    )
+  }
 
   return (
     <div className={styles.app}>
@@ -148,8 +126,8 @@ export default function App() {
 
         <TabBar
           tabs={tabs}
-          activeId={activeTab.id}
-          onSelect={setActiveId}
+          activeId={activeId}
+          onSelect={selectTab}
           onRename={renameTab}
           onAdd={addTab}
           onClose={closeTab}
