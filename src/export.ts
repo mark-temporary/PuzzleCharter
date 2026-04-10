@@ -21,16 +21,8 @@ export function renderToSVG(
   dragOffsets: DragOffsets = {},
 ): string {
   const ids    = Object.keys(nodes)
-  // START connects to leaf nodes (no deps) — same logic as GraphView
-  const startTargets = ids.filter(id => {
-    const n = nodes[id]
-    const p = positions[id]
-    if (p && p.w <= 2 && p.h === 0) return false
-    return n.deps.length === 0 || n.deps.every(d => !nodes[d])
-  })
-  const endNodes = ids.filter(id => nodes[id].type === 'goal' && nodes[id].endState === 'positive')
 
-  // Apply drag offsets
+  // Apply drag offsets first — positions must exist before startTargets filter uses them
   const positions: typeof layout.positions = {}
   for (const [id, p] of Object.entries(layout.positions)) {
     positions[id] = applyOffset(p, dragOffsets, id)
@@ -42,6 +34,15 @@ export function renderToSVG(
     const ep = applyOffset(p, dragOffsets, id)
     gatePositions[id] = { ...gp, cx: ep.x + ep.w / 2, cy: ep.y - (p.y - gp.cy) }
   }
+
+  // START connects to leaf nodes (no deps) — same logic as GraphView
+  const startTargets = ids.filter(id => {
+    const n = nodes[id]
+    const p = positions[id]
+    if (p && p.w <= 2 && p.h === 0) return false
+    return n.deps.length === 0 || n.deps.every(d => !nodes[d])
+  })
+  const endNodes = ids.filter(id => nodes[id].type === 'goal' && nodes[id].endState === 'positive')
 
   const allX  = Object.values(positions).map(p => p.x + p.w)
   const allY  = Object.values(positions).map(p => p.y + p.h)
