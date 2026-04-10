@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { loadState, saveState } from './db'
-import { EXAMPLE_FOREST, EXAMPLE_MANSION, EXAMPLE_CLOAK_OF_DARKNESS } from './constants'
+import { EXAMPLE_FOREST } from './constants'
 import type { DragOffsets } from './types'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -15,9 +15,7 @@ let _nextId = 4
 function makeId() { return String(_nextId++) }
 
 const SEED_TABS: Tab[] = [
-  { id: '1', name: 'Mansion',          source: EXAMPLE_MANSION           },
-  { id: '2', name: 'Forest',           source: EXAMPLE_FOREST            },
-  { id: '3', name: 'Cloak of Darkness', source: EXAMPLE_CLOAK_OF_DARKNESS },
+  { id: '1', name: 'Cave of Magic', source: EXAMPLE_FOREST },
 ]
 
 // ─── Hook ─────────────────────────────────────────────────────────────────────
