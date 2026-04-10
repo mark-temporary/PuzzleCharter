@@ -190,17 +190,77 @@
   background: #283457;
 }
 
-/* ── Footer (export button) ───────────────────────────────────────────────── */
+/* ── Footer ───────────────────────────────────────────────────────────────── */
 
 .editorFooter {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   padding: 6px 10px;
   background: var(--editor-bg-dark);
   border-top: 1px solid var(--editor-border);
   flex-shrink: 0;
+  gap: 6px;
+  position: relative;
 }
+
+.footerSpacer {
+  flex: 1;
+}
+
+/* ── Insert menu ─────────────────────────────────────────────────────────── */
+
+.insertWrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.insertMenu {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  background: #1a1b30;
+  border: 0.5px solid #3a3a5a;
+  border-radius: 6px;
+  padding: 4px;
+  min-width: 148px;
+  z-index: 100;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+
+.insertItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: #c0caf5;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 400;
+  cursor: pointer;
+  text-align: left;
+  transition: background 60ms;
+}
+
+.insertItem:hover {
+  background: #252545;
+}
+
+.insertDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.dot_at        { background: #22c55e; }
+.dot_condition { background: #8b5cf6; }
+.dot_action    { background: #3b82f6; }
+.dot_goal      { background: #9f1239; border-radius: 2px; }
 
 .tbtn {
   font-family: var(--font-sans);
